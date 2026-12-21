@@ -1,0 +1,193 @@
+
+{% extends "base/layout.html" %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="card">
+        <div class="card-header">
+            <h2 class="card-title mb-0">Cisco Port Automation</h2>
+        </div>
+
+        <div class="card-body">
+            <form method="post">
+                {% csrf_token %}
+
+                <div class="mb-3">
+                    <label for="{{ form.device.id_for_label }}" class="form-label">
+                        Device
+                    </label>
+                    {{ form.device }}
+                    {% if form.device.errors %}
+                        <div class="text-danger">
+                            {{ form.device.errors }}
+                        </div>
+                    {% endif %}
+                </div>
+
+                <div class="mb-3">
+                    <label for="{{ form.interface.id_for_label }}" class="form-label">
+                        Interface
+                    </label>
+                    {{ form.interface }}
+                    {% if form.interface.errors %}
+                        <div class="text-danger">
+                            {{ form.interface.errors }}
+                        </div>
+                    {% endif %}
+                </div>
+
+                <div class="mb-3">
+                    <label for="{{ form.action.id_for_label }}" class="form-label">
+                        Action
+                    </label>
+                    {{ form.action }}
+                    {% if form.action.errors %}
+                        <div class="text-danger">
+                            {{ form.action.errors }}
+                        </div>
+                    {% endif %}
+                </div>
+
+                <div class="mb-3" id="vlan-container">
+                    <label for="{{ form.vlan.id_for_label }}" class="form-label">
+                        VLAN
+                    </label>
+                    {{ form.vlan }}
+                    {% if form.vlan.errors %}
+                        <div class="text-danger">
+                            {{ form.vlan.errors }}
+                        </div>
+                    {% endif %}
+                </div>
+
+                {% if form.non_field_errors %}
+                    <div class="alert alert-danger">
+                        {{ form.non_field_errors }}
+                    </div>
+                {% endif %}
+
+                <button type="submit" class="btn btn-primary">
+                    Execute
+                </button>
+            </form>
+
+            {% if result %}
+                <div class="mt-4">
+                    <h4>Command Output</h4>
+                    <pre class="p-3 border rounded bg-dark text-light" style="white-space: pre-wrap; overflow-x: auto;">{{ result }}</pre>
+                </div>
+            {% endif %}
+
+            {% if error %}
+                <div class="alert alert-danger mt-4">
+                    <strong>Error:</strong> {{ error }}
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+
+    const deviceSelect = document.querySelector("select[name='device']");
+    const interfaceSelect = document.querySelector("select[name='interface']");
+    const actionSelect = document.querySelector("select[name='action']");
+    const vlanContainer = document.getElementById("vlan-container");
+
+    if (!deviceSelect || !interfaceSelect) {
+        console.error("Device or Interface select not found");
+        return;
+    }
+
+    function updateVlanVisibility() {
+        if (!actionSelect || !vlanContainer) {
+            return;
+        }
+
+        vlanContainer.style.display =
+            actionSelect.value === "change_vlan" ? "block" : "none";
+    }
+
+    function loadInterfaces(deviceId) {
+        const interfaceTS = interfaceSelect.tomselect;
+
+        if (!interfaceTS) {
+            console.error("Interface Tom Select is not initialized");
+            return;
+        }
+
+        interfaceTS.clear();
+        interfaceTS.clearOptions();
+
+        if (!deviceId) {
+            interfaceTS.refreshOptions(false);
+            return;
+        }
+
+        interfaceTS.addOption({
+            value: "",
+            text: "Loading..."
+        });
+        interfaceTS.refreshOptions(false);
+
+        fetch("/plugins/cisco-automation/interfaces/?device=" + encodeURIComponent(deviceId))
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error("HTTP " + response.status);
+                }
+                return response.json();
+            })
+            .then(data => {
+                interfaceTS.clear();
+                interfaceTS.clearOptions();
+
+                data.interfaces.forEach(function (item) {
+                    interfaceTS.addOption({
+                        value: String(item.id),
+                        text: item.name
+                    });
+                });
+
+                interfaceTS.refreshOptions(false);
+            })
+            .catch(function (error) {
+                console.error("Interface loading error:", error);
+
+                interfaceTS.clear();
+                interfaceTS.clearOptions();
+                interfaceTS.addOption({
+                    value: "",
+                    text: "Error loading interfaces"
+                });
+                interfaceTS.refreshOptions(false);
+            });
+    }
+
+    function attachDeviceListener() {
+        if (!deviceSelect.tomselect || !interfaceSelect.tomselect) {
+            return false;
+        }
+
+        deviceSelect.tomselect.on("change", function (value) {
+            loadInterfaces(value);
+        });
+
+        return true;
+    }
+
+    if (!attachDeviceListener()) {
+        const timer = setInterval(function () {
+            if (attachDeviceListener()) {
+                clearInterval(timer);
+            }
+        }, 100);
+    }
+
+    if (actionSelect) {
+        actionSelect.addEventListener("change", updateVlanVisibility);
+        updateVlanVisibility();
+    }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,14 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "netbox-cisco-automation"
+version = "0.1.0"
+description = "Cisco automation plugin for NetBox"
+
+[tool.setuptools]
+packages = ["cisco_automation"]
+
+[tool.setuptools.package-dir]
+cisco_automation = "."
